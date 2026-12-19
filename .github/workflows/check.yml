@@ -1,4 +1,4 @@
-# プルリクエストの検査。公開用データの版番号・整合性と、アプリのテスト・ビルドを確かめる。
+# プルリクエストの検査。アプリの型チェック・テスト・ビルド・配信物の検査と、E2Eを行う。
 # 失敗したプルリクエストはマージしないこと（ブランチ保護で必須にする。READMEを参照）。
 name: 検査
 
@@ -20,8 +20,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -31,19 +29,13 @@ jobs:
         run: npm run typecheck
       - name: 単体テスト
         run: npm test
-      - name: 公開用データの検査（最新のベースブランチと比較）
-        run: |
-          git fetch origin "${{ github.base_ref || 'main' }}"
-          npm run validate -- --base-ref "origin/${{ github.base_ref || 'main' }}"
-      - name: 架空データの検査
-        run: npm run validate:fixtures
       - name: ビルド
         run: npm run build
       - name: 配信物の検査
         run: npm run check:dist
 
   e2e:
-    # 複数のブラウザコンテキストで版の切り替えを確かめる（架空データだけを使う）
+    # 複数のブラウザコンテキストで、シートの変更が端末に届くことを確かめる（シートの応答は模擬）
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -17,7 +17,7 @@
 ## 3. アプリに設定する
 
 1. GitHubのリポジトリで Settings → Secrets and variables → Actions → Variables を開き、`TEMPLATE_SHEET_URL` という名前で、テンプレのURL（`https://docs.google.com/spreadsheets/d/…/edit`）を登録します。
-2. Actions の「Pages配信」を再実行すると、管理画面に「テンプレをコピー」ボタンが出ます。
+2. Actions の「Pages配信」を再実行すると、管理トップに「テンプレをコピー」ボタンが出ます。
 
 設定しなくても、管理画面には「Excel形式のテンプレ」のダウンロードリンクが出ます。
 

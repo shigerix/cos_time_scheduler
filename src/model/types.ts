@@ -1,5 +1,5 @@
-// 公開用JSON（public/events/<eventId>.json）の型定義。
-// schema/event.schema.json と同じ構造を保つこと。
+// 予定データの型定義。スプレッドシートを読んだ結果をこの形にして画面に渡す。
+// EventFile は、端末内で版を数えて保存するときの入れ物。
 
 export const SCHEMA_VERSION = 1 as const;
 

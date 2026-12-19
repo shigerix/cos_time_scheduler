@@ -1,7 +1,5 @@
-// 公開用JSONの自動取得。
+// 予定データの自動取得（読み込み方法は loader で渡す。スプレッドシートは src/sheet/sheetLoader.ts）。
 // 初回・前面復帰・通信復旧・手動で取得し、前面表示中は30秒ごとに再確認する。
-import { eventJsonPath, isEventId } from '../model/ids.ts';
-import { parseEventFile } from '../model/parse.ts';
 import type { EventFile } from '../model/types.ts';
 
 export type FeedError = 'not-found' | 'unavailable' | 'invalid' | 'mismatch' | 'not-shared';
@@ -14,31 +12,11 @@ export interface FeedIssue {
   row?: number;
 }
 
-/** データの読み込み方法。GitHub Pages のJSON（既定）とスプレッドシートで差し替える */
+/** データの読み込み方法 */
 export type LoadResult =
   | { kind: 'ok'; file: EventFile; issues?: FeedIssue[] }
   | { kind: 'error'; error: FeedError; detail?: string; issues?: FeedIssue[] };
 export type Loader = (ctx: { signal: AbortSignal; fetchImpl: typeof fetch; now: number }) => Promise<LoadResult>;
-
-/** 既定：GitHub Pages で配信した events/<eventId>.json を読む */
-export function jsonLoader(baseUrl: string, eventId: string): Loader {
-  const url = eventJsonPath(baseUrl, eventId);
-  if (!url) throw new Error('eventId が不正です');
-  return async ({ signal, fetchImpl, now }) => {
-    const res = await fetchImpl(`${url}?t=${now}`, { cache: 'no-store', signal });
-    if (res.status === 404) return { kind: 'error', error: 'not-found' };
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const body = await res.json();
-    let file: EventFile;
-    try {
-      file = parseEventFile(body);
-    } catch (e) {
-      return { kind: 'error', error: 'invalid', detail: (e as Error).message };
-    }
-    if (file.eventId !== eventId) return { kind: 'error', error: 'mismatch', detail: '別の併せのデータを受信しました' };
-    return { kind: 'ok', file };
-  };
-}
 
 export interface FeedState {
   eventId: string;
@@ -61,7 +39,6 @@ export interface FeedState {
 }
 
 export interface PollerOptions {
-  baseUrl: string;
   intervalMs?: number;
   maxIntervalMs?: number;
   fetchImpl?: typeof fetch;
@@ -69,8 +46,7 @@ export interface PollerOptions {
   /** 前面表示かどうか（テストで差し替え可能） */
   isVisible?: () => boolean;
   initial?: { file: EventFile; fetchedAt: number } | null;
-  /** 読み込み方法。省略時は baseUrl の events/<eventId>.json */
-  loader?: Loader;
+  loader: Loader;
 }
 
 export class EventPoller {
@@ -85,13 +61,11 @@ export class EventPoller {
   private running = false;
   private generation = 0;
 
-  /** eventId：既定の読み込みでは併せのUUID。loader を渡す場合は端末内の保存キー（例：sheet:<id>） */
+  /** eventId：端末内の保存キー（例：sheet:<シートID>） */
   constructor(eventId: string, options: PollerOptions) {
-    if (!options.loader && !isEventId(eventId)) throw new Error('eventId が不正です');
     this.eventId = eventId;
-    this.loader = options.loader ?? jsonLoader(options.baseUrl, eventId);
+    this.loader = options.loader;
     this.opts = {
-      baseUrl: options.baseUrl,
       intervalMs: options.intervalMs ?? 30_000,
       maxIntervalMs: options.maxIntervalMs ?? 5 * 60_000,
       fetchImpl: options.fetchImpl ?? ((...a) => fetch(...a)),

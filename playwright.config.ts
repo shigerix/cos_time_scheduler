@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-// 架空データ入りでビルドし、プロジェクト型Pagesと同じベースパスで配信して確かめる。
+// プロジェクト型Pagesと同じベースパスでビルド・配信して確かめる。シートの応答は各テストで模擬する。
 const BASE = '/cos_time_scheduler/';
 
 export default defineConfig({
@@ -10,8 +10,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://127.0.0.1:4173${BASE}`, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' },
   webServer: {
-    command: `npx vite build --mode fixtures && npx vite preview --port 4173 --strictPort --host 127.0.0.1`,
-    env: { BASE_PATH: BASE, VITE_GITHUB_REPO: 'shigerix/cos_time_scheduler' },
+    command: `npx vite build && npx vite preview --port 4173 --strictPort --host 127.0.0.1`,
+    env: { BASE_PATH: BASE },
     url: `http://127.0.0.1:4173${BASE}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

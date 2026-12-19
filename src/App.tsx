@@ -1,16 +1,12 @@
 import { useEffect, useState } from 'react';
-import { isEventId } from './model/ids.ts';
-import { ParticipantApp, SheetParticipantApp } from './ui/Participant.tsx';
+import { SheetParticipantApp } from './ui/Participant.tsx';
 import { SheetCheck } from './ui/SheetCheck.tsx';
 import { isSheetId } from './sheet/url.ts';
 import { AdminHome } from './ui/AdminHome.tsx';
-import { AdminEditor } from './ui/AdminEditor.tsx';
 
 export type Route =
   | { name: 'home' }
   | { name: 'admin' }
-  | { name: 'admin-event'; eventId: string }
-  | { name: 'participant'; eventId: string }
   | { name: 'sheet-participant'; sheetId: string }
   | { name: 'sheet-admin'; sheetId: string }
   | { name: 'bad'; reason: string };
@@ -20,10 +16,6 @@ export function parseHash(hash: string): Route {
   const seg = path.split('/').filter(Boolean);
   if (seg.length === 0) return { name: 'home' };
   if (seg[0] === 'admin' && seg.length === 1) return { name: 'admin' };
-  if (seg[0] === 'admin' && seg.length === 2)
-    return isEventId(seg[1]) ? { name: 'admin-event', eventId: seg[1] } : { name: 'bad', reason: 'URLの併せIDが正しくありません' };
-  if (seg[0] === 'p' && seg.length === 2)
-    return isEventId(seg[1]) ? { name: 'participant', eventId: seg[1] } : { name: 'bad', reason: 'URLの併せIDが正しくありません' };
   if (seg[0] === 's' && seg.length === 2)
     return isSheetId(seg[1]) ? { name: 'sheet-participant', sheetId: seg[1] } : { name: 'bad', reason: 'URLのシートIDが正しくありません' };
   if (seg[0] === 'sheet' && seg.length === 2)
@@ -60,16 +52,12 @@ export function App() {
   }, []);
   const route = parseHash(hash);
   switch (route.name) {
-    case 'participant':
-      return <ParticipantApp key={route.eventId} eventId={route.eventId} />;
     case 'sheet-participant':
       return <SheetParticipantApp key={route.sheetId} sheetId={route.sheetId} />;
     case 'sheet-admin':
       return <SheetCheck key={route.sheetId} sheetId={route.sheetId} />;
     case 'admin':
       return <AdminHome />;
-    case 'admin-event':
-      return <AdminEditor key={route.eventId} eventId={route.eventId} />;
     case 'home':
       return (
         <main className="page narrow">

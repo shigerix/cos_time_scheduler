@@ -1,7 +1,4 @@
-// 検証用の架空データ（イベントA・B）を作る。本番の public/events には入れない。
-// 実行：node --experimental-strip-types scripts/make-fixtures.ts
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { buildLiveFile, stringifyEventFile } from '../src/model/serialize.ts';
+// 単体テスト用の架空データ（イベントA・B）。テンプレの記入例と同じ「星灯り併せ」。
 import type { Plan } from '../src/model/types.ts';
 
 export const EVENT_A = '11111111-1111-4111-8111-111111111111';
@@ -60,11 +57,4 @@ export const planB: Plan = {
   ],
 };
 
-const FIXED = new Date('2027-05-01T09:00:00+09:00');
 
-if (process.argv[1]?.endsWith('make-fixtures.ts')) {
-  mkdirSync('fixtures/events', { recursive: true });
-  writeFileSync(`fixtures/events/${EVENT_A}.json`, stringifyEventFile(buildLiveFile(EVENT_A, planA, 0, FIXED)));
-  writeFileSync(`fixtures/events/${EVENT_B}.json`, stringifyEventFile(buildLiveFile(EVENT_B, planB, 0, FIXED)));
-  console.log('fixtures/events に2件書き出しました');
-}
