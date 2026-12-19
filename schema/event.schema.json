@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/awase-timesuke/event.schema.json",
+  "title": "併せのタイスケ 公開用データ",
+  "type": "object",
+  "required": ["schemaVersion", "eventId", "revision", "baseRevision", "updatedAt", "status"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "eventId": { "$ref": "#/$defs/uuid" },
+    "revision": { "type": "integer", "minimum": 1 },
+    "baseRevision": { "type": "integer", "minimum": 0 },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "status": { "enum": ["live", "closed"] },
+    "plan": { "$ref": "#/$defs/plan" }
+  },
+  "additionalProperties": false,
+  "if": { "properties": { "status": { "const": "closed" } } },
+  "then": { "not": { "required": ["plan"] } },
+  "else": { "required": ["plan"] },
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "localId": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+    "minute": { "type": "integer", "minimum": 0, "maximum": 1440 },
+    "text": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" },
+    "plan": {
+      "type": "object",
+      "required": ["name", "date", "startMin", "endMin", "studios", "booths", "people", "slots"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$", "format": "date" },
+        "startMin": { "$ref": "#/$defs/minute" },
+        "endMin": { "$ref": "#/$defs/minute" },
+        "notice": { "type": "string", "maxLength": 1000 },
+        "studios": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/studio" } },
+        "booths": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/booth" } },
+        "people": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/person" } },
+        "slots": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/slot" } }
+      },
+      "additionalProperties": false
+    },
+    "studio": {
+      "type": "object",
+      "required": ["studioId", "name"],
+      "properties": {
+        "studioId": { "$ref": "#/$defs/localId" },
+        "name": { "$ref": "#/$defs/text" },
+        "floor": { "type": "string", "maxLength": 100 },
+        "guide": { "type": "string", "maxLength": 500 }
+      },
+      "additionalProperties": false
+    },
+    "booth": {
+      "type": "object",
+      "required": ["boothId", "studioId", "name"],
+      "properties": {
+        "boothId": { "$ref": "#/$defs/localId" },
+        "studioId": { "$ref": "#/$defs/localId" },
+        "name": { "$ref": "#/$defs/text" }
+      },
+      "additionalProperties": false
+    },
+    "person": {
+      "type": "object",
+      "required": ["personId", "name", "roles", "characters", "sns"],
+      "properties": {
+        "personId": { "$ref": "#/$defs/localId" },
+        "name": { "$ref": "#/$defs/text" },
+        "roles": { "type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "items": { "enum": ["layer", "camera", "staff"] } },
+        "characters": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "required": ["characterId", "name"],
+            "properties": {
+              "characterId": { "$ref": "#/$defs/localId" },
+              "name": { "$ref": "#/$defs/text" },
+              "costume": { "type": "string", "maxLength": 100 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "sns": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["service", "handle", "publicConsent"],
+            "properties": {
+              "service": { "enum": ["x", "instagram"] },
+              "handle": { "type": "string", "pattern": "^[A-Za-z0-9_.]{1,30}$" },
+              "publicConsent": { "const": true }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "slot": {
+      "type": "object",
+      "required": ["slotId", "kind", "title", "startMin", "endMin", "forAll", "performers", "cameraIds", "staffIds", "status"],
+      "properties": {
+        "slotId": { "$ref": "#/$defs/localId" },
+        "kind": { "enum": ["gather", "change", "shoot", "break", "move", "teardown", "other"] },
+        "title": { "type": "string", "maxLength": 100 },
+        "startMin": { "$ref": "#/$defs/minute" },
+        "endMin": { "$ref": "#/$defs/minute" },
+        "forAll": { "type": "boolean" },
+        "performers": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "required": ["personId", "characterId"],
+            "properties": { "personId": { "$ref": "#/$defs/localId" }, "characterId": { "$ref": "#/$defs/localId" } },
+            "additionalProperties": false
+          }
+        },
+        "cameraIds": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/localId" } },
+        "staffIds": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/localId" } },
+        "boothId": { "$ref": "#/$defs/localId" },
+        "placeText": { "type": "string", "maxLength": 100 },
+        "status": { "enum": ["normal", "canceled"] },
+        "cancelReason": { "type": "string", "maxLength": 200 },
+        "note": { "type": "string", "maxLength": 500 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,63 @@
+# プルリクエストの検査。公開用データの版番号・整合性と、アプリのテスト・ビルドを確かめる。
+# 失敗したプルリクエストはマージしないこと（ブランチ保護で必須にする。READMEを参照）。
+name: 検査
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 型チェック
+        run: npm run typecheck
+      - name: 単体テスト
+        run: npm test
+      - name: 公開用データの検査（最新のベースブランチと比較）
+        run: |
+          git fetch origin "${{ github.base_ref || 'main' }}"
+          npm run validate -- --base-ref "origin/${{ github.base_ref || 'main' }}"
+      - name: 架空データの検査
+        run: npm run validate:fixtures
+      - name: ビルド
+        run: npm run build
+      - name: 配信物の検査
+        run: npm run check:dist
+
+  e2e:
+    # 複数のブラウザコンテキストで版の切り替えを確かめる（架空データだけを使う）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
