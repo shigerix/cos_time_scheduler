@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BASE_URL } from '../config.ts';
-import { EventPoller, type FeedState } from '../data/poller.ts';
+import { EventPoller, type FeedState, type Loader } from '../data/poller.ts';
+import type { EventFile } from '../model/types.ts';
 import { loadCache, purgeEvent, saveCache } from '../data/storage.ts';
 
 /** 併せごとに独立した取得。併せが変わると古いリクエストは中断する。 */
-export function useFeed(eventId: string, { useCache = true }: { useCache?: boolean } = {}) {
+export function useFeed(
+  eventId: string,
+  { useCache = true, makeLoader }: { useCache?: boolean; makeLoader?: (cached: EventFile | null) => Loader } = {},
+) {
   const poller = useMemo(() => {
     const cached = useCache ? loadCache(eventId) : null;
+    const initial = cached && cached.file.status === 'live' ? cached : null;
     return new EventPoller(eventId, {
       baseUrl: BASE_URL,
-      initial: cached && cached.file.status === 'live' ? cached : null,
+      initial,
+      loader: makeLoader?.(initial?.file ?? null),
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId, useCache]);
   const [state, setState] = useState<FeedState>(() => poller.getState());
 

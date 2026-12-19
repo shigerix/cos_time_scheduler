@@ -117,3 +117,23 @@ export function touchRecent(r: Omit<RecentEvent, 'openedAt'>) {
 export function removeRecent(eventId: string) {
   set('recent', loadRecent().filter((x) => x.eventId !== eventId));
 }
+
+// この端末で確認したスプレッドシート（管理用）
+export interface RecentSheet {
+  sheetId: string;
+  name: string;
+  date: string;
+  openedAt: number;
+}
+const SHEET_ID_RE = /^[A-Za-z0-9_-]{20,100}$/;
+export function loadRecentSheets(): RecentSheet[] {
+  return (get<RecentSheet[]>('recent-sheets') ?? []).filter((r) => SHEET_ID_RE.test(r.sheetId));
+}
+export function touchRecentSheet(r: Omit<RecentSheet, 'openedAt'>) {
+  const list = loadRecentSheets().filter((x) => x.sheetId !== r.sheetId);
+  list.unshift({ ...r, openedAt: Date.now() });
+  set('recent-sheets', list.slice(0, 20));
+}
+export function removeRecentSheet(sheetId: string) {
+  set('recent-sheets', loadRecentSheets().filter((x) => x.sheetId !== sheetId));
+}

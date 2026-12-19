@@ -46,6 +46,8 @@ jobs:
         run: npm run build
         env:
           VITE_GITHUB_BRANCH: main
+          # 記入例入りテンプレのスプレッドシートURL（Settings → Secrets and variables → Actions → Variables で設定）
+          VITE_TEMPLATE_SHEET_URL: ${{ vars.TEMPLATE_SHEET_URL }}
       - run: npm run check:dist
       - uses: actions/upload-pages-artifact@v5
         with:
