@@ -133,7 +133,7 @@ describe('管理者：シートの確認', () => {
     fireEvent.change(input, { target: { value: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit#gid=0` } });
     fireEvent.click(screen.getByRole('button', { name: '確認する' }));
     expect(window.location.hash).toBe(`#/sheet/${SHEET_ID}`);
-    expect(screen.getByRole('link', { name: 'Excel形式のテンプレ' }).getAttribute('href')).toBe('/template/awase-template.xlsx');
+    expect(screen.getByRole('link', { name: 'Excel形式のテンプレ' }).getAttribute('href')).toBe(`${import.meta.env.BASE_URL}template/awase-template.xlsx`);
   });
 
   it('行番号つきの直してほしいところ、重なり、参加者用URLを出す', async () => {
