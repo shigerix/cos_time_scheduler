@@ -67,11 +67,11 @@ test('T11/T12 再配信まで旧版、再配信後は2台とも同じURLのま�
   const p2 = await device(browser);
   for (const d of [p1, p2]) await d.page.goto(`#/p/${A}`);
   await pickSelf(p1.page, 'アオ', /ミナ/);
-  await expect(p1.page.getByText('第1版')).toBeVisible();
-  await expect(p2.page.getByText('第1版')).toBeVisible();
+  await expect(p1.page.getByText('第1版', { exact: true })).toBeVisible();
+  await expect(p2.page.getByText('第1版', { exact: true })).toBeVisible();
   // 管理者が公開ファイルを作っただけ（未提出）では配信は変わらない
   await p1.page.clock.runFor(30_000);
-  await expect(p1.page.getByText('第1版')).toBeVisible();
+  await expect(p1.page.getByText('第1版', { exact: true })).toBeVisible();
   // マージ・再配信が済んだ
   server[A] = bump(v1, (plan) => {
     const s3 = plan.slots.find((s: { slotId: string }) => s.slotId === 'S3');
@@ -81,8 +81,8 @@ test('T11/T12 再配信まで旧版、再配信後は2台とも同じURLのま�
   const urlBefore = p1.page.url();
   await p1.page.clock.runFor(30_000);
   await p2.page.clock.runFor(30_000);
-  await expect(p1.page.getByText('第2版')).toBeVisible();
-  await expect(p2.page.getByText('第2版')).toBeVisible();
+  await expect(p1.page.getByText('第2版', { exact: true })).toBeVisible();
+  await expect(p2.page.getByText('第2版', { exact: true })).toBeVisible();
   await expect(p1.page.getByText('次の撮影が10分遅れます（10:40–11:00）')).toBeVisible();
   expect(p1.page.url()).toBe(urlBefore);
   await p1.ctx.close();
@@ -94,14 +94,14 @@ test('T15 古い版・壊れたデータでは戻らず、終了版で予定を�
   const v2 = bump(v1, () => {});
   server[A] = v2;
   await d.page.goto(`#/p/${A}`);
-  await expect(d.page.getByText('第2版')).toBeVisible();
+  await expect(d.page.getByText('第2版', { exact: true })).toBeVisible();
   server[A] = v1;
   await d.page.clock.runFor(30_000);
-  await expect(d.page.getByText('第2版')).toBeVisible();
+  await expect(d.page.getByText('第2版', { exact: true })).toBeVisible();
   server[A] = { broken: true };
   await d.page.clock.runFor(30_000);
   await expect(d.page.getByText(/最新版を確認できません/)).toBeVisible();
-  await expect(d.page.getByText('第2版')).toBeVisible();
+  await expect(d.page.getByText('第2版', { exact: true })).toBeVisible();
   server[A] = { schemaVersion: 1, eventId: A, revision: 3, baseRevision: 2, updatedAt: '2027-05-16T02:00:00.000Z', status: 'closed' };
   await d.page.clock.runFor(60_000);
   await expect(d.page.getByText('この併せの公開は終了しました')).toBeVisible();
