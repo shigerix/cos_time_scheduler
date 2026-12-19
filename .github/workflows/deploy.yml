@@ -1,0 +1,62 @@
+# main が更新されたら検査し、成功したときだけ GitHub Pages へ配信する。
+# 検査に失敗した場合は配信せず、直前の配信がそのまま残る。
+name: Pages配信
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 配信は直列。実行中のジョブは止めず、待機中のものは新しい実行に置き換わるため、
+# 古いビルドが新しい配信を上書きしない。
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: 公開用データの検査（直前のmainと比較）
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            npm run validate -- --base-ref "$BEFORE"
+          else
+            npm run validate
+          fi
+      - uses: actions/configure-pages@v6
+      - name: ビルド
+        run: npm run build
+        env:
+          VITE_GITHUB_BRANCH: main
+      - run: npm run check:dist
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

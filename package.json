@@ -1,0 +1,44 @@
+{
+  "name": "awase-timesuke",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "dev:fixtures": "vite build --mode fixtures && vite preview --port 4173",
+    "build": "vite build",
+    "build:fixtures": "vite build --mode fixtures",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "validate": "node --experimental-strip-types --no-warnings scripts/validate-events.ts",
+    "validate:fixtures": "node --experimental-strip-types --no-warnings scripts/validate-events.ts --dir fixtures/events",
+    "e2e": "playwright test",
+    "check": "npm run typecheck && npm test && npm run validate && npm run validate:fixtures && npm run build && npm run check:dist",
+    "check:dist": "node --experimental-strip-types --no-warnings scripts/check-dist.ts",
+    "fixtures": "node --experimental-strip-types --no-warnings scripts/make-fixtures.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.8",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "ajv": "^8.20.0",
+    "jsdom": "^25.0.1",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.2.7"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "schemaVersion": 1,
+  "eventId": "11111111-1111-4111-8111-111111111111",
+  "revision": 1,
+  "baseRevision": 0,
+  "updatedAt": "2027-05-01T00:00:00.000Z",
+  "status": "live",
+  "plan": {
+    "name": "星灯り併せ",
+    "date": "2027-05-16",
+    "startMin": 600,
+    "endMin": 960,
+    "studios": [
+      {
+        "studioId": "st-tsukiniwa",
+        "name": "スタジオ月庭",
+        "floor": "2F",
+        "guide": "入口の受付前に集合"
+      }
+    ],
+    "booths": [
+      {
+        "boothId": "bo-shirohori",
+        "studioId": "st-tsukiniwa",
+        "name": "白ホリ"
+      },
+      {
+        "boothId": "bo-haikyo",
+        "studioId": "st-tsukiniwa",
+        "name": "廃墟"
+      },
+      {
+        "boothId": "bo-kurohori",
+        "studioId": "st-tsukiniwa",
+        "name": "黒ホリ"
+      }
+    ],
+    "people": [
+      {
+        "personId": "pe-mina",
+        "name": "ミナ",
+        "roles": [
+          "layer"
+        ],
+        "characters": [
+          {
+            "characterId": "ch-ao",
+            "name": "アオ"
+          }
+        ],
+        "sns": [
+          {
+            "service": "x",
+            "handle": "mina_example",
+            "publicConsent": true
+          }
+        ]
+      },
+      {
+        "personId": "pe-yuki",
+        "name": "ユキ",
+        "roles": [
+          "layer"
+        ],
+        "characters": [
+          {
+            "characterId": "ch-ren",
+            "name": "レン"
+          }
+        ],
+        "sns": []
+      },
+      {
+        "personId": "pe-nagi",
+        "name": "ナギ",
+        "roles": [
+          "layer"
+        ],
+        "characters": [
+          {
+            "characterId": "ch-sora",
+            "name": "ソラ"
+          }
+        ],
+        "sns": []
+      },
+      {
+        "personId": "pe-sato",
+        "name": "サト",
+        "roles": [
+          "camera"
+        ],
+        "characters": [],
+        "sns": []
+      },
+      {
+        "personId": "pe-haru",
+        "name": "ハル",
+        "roles": [
+          "camera"
+        ],
+        "characters": [],
+        "sns": []
+      }
+    ],
+    "slots": [
+      {
+        "slotId": "S1",
+        "kind": "gather",
+        "title": "集合",
+        "startMin": 600,
+        "endMin": 615,
+        "forAll": true,
+        "performers": [],
+        "cameraIds": [],
+        "staffIds": [],
+        "placeText": "入口",
+        "status": "normal"
+      },
+      {
+        "slotId": "S2",
+        "kind": "shoot",
+        "title": "ソロ",
+        "startMin": 615,
+        "endMin": 630,
+        "forAll": false,
+        "performers": [
+          {
+            "personId": "pe-nagi",
+            "characterId": "ch-sora"
+          }
+        ],
+        "cameraIds": [
+          "pe-haru"
+        ],
+        "staffIds": [],
+        "boothId": "bo-haikyo",
+        "status": "normal"
+      },
+      {
+        "slotId": "S3",
+        "kind": "shoot",
+        "title": "ペア撮影",
+        "startMin": 630,
+        "endMin": 650,
+        "forAll": false,
+        "performers": [
+          {
+            "personId": "pe-mina",
+            "characterId": "ch-ao"
+          },
+          {
+            "personId": "pe-yuki",
+            "characterId": "ch-ren"
+          }
+        ],
+        "cameraIds": [
+          "pe-sato"
+        ],
+        "staffIds": [],
+        "boothId": "bo-shirohori",
+        "status": "normal",
+        "note": "10:25までに入口側へ集合"
+      },
+      {
+        "slotId": "S4",
+        "kind": "shoot",
+        "title": "ソロ",
+        "startMin": 630,
+        "endMin": 650,
+        "forAll": false,
+        "performers": [
+          {
+            "personId": "pe-nagi",
+            "characterId": "ch-sora"
+          }
+        ],
+        "cameraIds": [
+          "pe-haru"
+        ],
+        "staffIds": [],
+        "boothId": "bo-haikyo",
+        "status": "normal"
+      },
+      {
+        "slotId": "S5",
+        "kind": "shoot",
+        "title": "集合撮影",
+        "startMin": 670,
+        "endMin": 690,
+        "forAll": false,
+        "performers": [
+          {
+            "personId": "pe-mina",
+            "characterId": "ch-ao"
+          },
+          {
+            "personId": "pe-yuki",
+            "characterId": "ch-ren"
+          },
+          {
+            "personId": "pe-nagi",
+            "characterId": "ch-sora"
+          }
+        ],
+        "cameraIds": [
+          "pe-sato",
+          "pe-haru"
+        ],
+        "staffIds": [],
+        "boothId": "bo-shirohori",
+        "status": "normal"
+      }
+    ]
+  }
+}
