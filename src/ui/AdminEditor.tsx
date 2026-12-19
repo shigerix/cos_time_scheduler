@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import QRCode from 'qrcode';
 import { setLeaveGuard } from '../App.tsx';
-import { appUrl, githubLinks, EVENTS_DIR } from '../config.ts';
+import { githubLinks, EVENTS_DIR } from '../config.ts';
+import { SharePanel } from './SharePanel.tsx';
 import { diffPlans } from '../model/diff.ts';
 import { buildClosedFile, buildLiveFile, normalizePlan, stringifyEventFile } from '../model/serialize.ts';
 import { fmtDateJa, fmtIsoTokyo, isValidDate, parseHm, toHmInput } from '../model/time.ts';
@@ -274,7 +274,13 @@ export function AdminEditor({ eventId }: { eventId: string }) {
             lastFetchedAt={feed.lastFetchedAt}
           />
         ) : null}
-        {tab === 'share' ? <SharePanel eventId={eventId} /> : null}
+        {tab === 'share' ? (
+          <SharePanel
+            participantHash={`/p/${eventId}`}
+            adminHash={`/admin/${eventId}`}
+            adminNote="このURLは誰でも開けますが、正式なデータを変えられるのはGitHubリポジトリの権限を持つ人だけです。共同管理者はGitHubで招待してください。"
+          />
+        ) : null}
       </main>
     </div>
   );
@@ -574,50 +580,3 @@ function PublishPanel({
   );
 }
 
-function SharePanel({ eventId }: { eventId: string }) {
-  const pUrl = appUrl(`/p/${eventId}`);
-  const aUrl = appUrl(`/admin/${eventId}`);
-  const [qr, setQr] = useState('');
-  const [msg, setMsg] = useState('');
-  useEffect(() => {
-    // QRコードは端末内で生成する（外部サービスに送らない）
-    let alive = true;
-    QRCode.toDataURL(pUrl, { margin: 1, width: 240 }).then(
-      (d) => alive && setQr(d),
-      () => alive && setQr(''),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [pUrl]);
-  const copy = (t: string, label: string) =>
-    navigator.clipboard?.writeText(t).then(
-      () => setMsg(`${label}をコピーしました`),
-      () => setMsg('コピーできませんでした。長押しで選択してください'),
-    );
-  return (
-    <section>
-      <h2 className="section-title">共有</h2>
-      <div className="panel share-participant">
-        <h3 className="section-sub">参加者用（参加者・カメラマンに配る）</h3>
-        <p className="hint">予定・名簿・会場を見るだけのURLです。登録やログインは不要です。</p>
-        <p className="url">{pUrl}</p>
-        <button type="button" className="btn" onClick={() => copy(pUrl, '参加者用URL')}>
-          参加者用URLをコピー
-        </button>
-        {qr ? <img src={qr} alt="参加者用URLのQRコード" width={240} height={240} /> : null}
-      </div>
-      <div className="panel share-admin">
-        <h3 className="section-sub">管理者用（共同管理者だけに渡す）</h3>
-        <p className="hint">
-          このURLは誰でも開けますが、正式なデータを変えられるのはGitHubリポジトリの権限を持つ人だけです。共同管理者はGitHubで招待してください。
-        </p>
-        <p className="url">{aUrl}</p>
-        <button type="button" className="btn" onClick={() => copy(aUrl, '管理者用URL')}>
-          管理者用URLをコピー
-        </button>
-      </div>
-      {msg ? <p className="ok">{msg}</p> : null}
-    </section>
-  );
-}

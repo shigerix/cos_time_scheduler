@@ -4,7 +4,41 @@ import { eventJsonPath, isEventId } from '../model/ids.ts';
 import { parseEventFile } from '../model/parse.ts';
 import type { EventFile } from '../model/types.ts';
 
-export type FeedError = 'not-found' | 'unavailable' | 'invalid' | 'mismatch';
+export type FeedError = 'not-found' | 'unavailable' | 'invalid' | 'mismatch' | 'not-shared';
+
+/** 読み込みの注意（スプレッドシートの書式の崩れなど）。参加者の画面は壊さずに表示を続ける */
+export interface FeedIssue {
+  level: 'error' | 'warning';
+  message: string;
+  tab?: string;
+  row?: number;
+}
+
+/** データの読み込み方法。GitHub Pages のJSON（既定）とスプレッドシートで差し替える */
+export type LoadResult =
+  | { kind: 'ok'; file: EventFile; issues?: FeedIssue[] }
+  | { kind: 'error'; error: FeedError; detail?: string; issues?: FeedIssue[] };
+export type Loader = (ctx: { signal: AbortSignal; fetchImpl: typeof fetch; now: number }) => Promise<LoadResult>;
+
+/** 既定：GitHub Pages で配信した events/<eventId>.json を読む */
+export function jsonLoader(baseUrl: string, eventId: string): Loader {
+  const url = eventJsonPath(baseUrl, eventId);
+  if (!url) throw new Error('eventId が不正です');
+  return async ({ signal, fetchImpl, now }) => {
+    const res = await fetchImpl(`${url}?t=${now}`, { cache: 'no-store', signal });
+    if (res.status === 404) return { kind: 'error', error: 'not-found' };
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const body = await res.json();
+    let file: EventFile;
+    try {
+      file = parseEventFile(body);
+    } catch (e) {
+      return { kind: 'error', error: 'invalid', detail: (e as Error).message };
+    }
+    if (file.eventId !== eventId) return { kind: 'error', error: 'mismatch', detail: '別の併せのデータを受信しました' };
+    return { kind: 'ok', file };
+  };
+}
 
 export interface FeedState {
   eventId: string;
@@ -21,6 +55,8 @@ export interface FeedState {
   sameRevisionConflict: EventFile | null;
   /** 端末に保存していた版を表示しているか */
   fromCache: boolean;
+  /** 最後に読み込んだときの注意 */
+  issues: FeedIssue[];
   loading: boolean;
 }
 
@@ -33,11 +69,14 @@ export interface PollerOptions {
   /** 前面表示かどうか（テストで差し替え可能） */
   isVisible?: () => boolean;
   initial?: { file: EventFile; fetchedAt: number } | null;
+  /** 読み込み方法。省略時は baseUrl の events/<eventId>.json */
+  loader?: Loader;
 }
 
 export class EventPoller {
   readonly eventId: string;
-  private opts: Required<Omit<PollerOptions, 'initial'>>;
+  private opts: Required<Omit<PollerOptions, 'initial' | 'loader'>>;
+  private loader: Loader;
   private state: FeedState;
   private listeners = new Set<(s: FeedState) => void>();
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -46,9 +85,11 @@ export class EventPoller {
   private running = false;
   private generation = 0;
 
+  /** eventId：既定の読み込みでは併せのUUID。loader を渡す場合は端末内の保存キー（例：sheet:<id>） */
   constructor(eventId: string, options: PollerOptions) {
-    if (!isEventId(eventId)) throw new Error('eventId が不正です');
+    if (!options.loader && !isEventId(eventId)) throw new Error('eventId が不正です');
     this.eventId = eventId;
+    this.loader = options.loader ?? jsonLoader(options.baseUrl, eventId);
     this.opts = {
       baseUrl: options.baseUrl,
       intervalMs: options.intervalMs ?? 30_000,
@@ -67,6 +108,7 @@ export class EventPoller {
       sameRevisionConflict: null,
       fromCache: !!options.initial,
       loading: false,
+      issues: [],
     };
   }
 
@@ -135,35 +177,18 @@ export class EventPoller {
     const controller = new AbortController();
     this.controller = controller;
     const gen = ++this.generation;
-    const url = eventJsonPath(this.opts.baseUrl, this.eventId)!;
     const t = this.opts.now();
     this.emit({ loading: true, lastAttemptAt: t });
     try {
-      const res = await this.opts.fetchImpl(`${url}?t=${t}`, { cache: 'no-store', signal: controller.signal });
+      const r = await this.loader({ signal: controller.signal, fetchImpl: this.opts.fetchImpl, now: t });
       if (gen !== this.generation) return; // 古い応答は捨てる
-      if (res.status === 404) {
+      if (r.kind === 'error') {
         this.failures++;
-        this.emit({ loading: false, error: 'not-found', errorDetail: undefined });
-        return;
-      }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const body = await res.json();
-      if (gen !== this.generation) return;
-      let file: EventFile;
-      try {
-        file = parseEventFile(body);
-      } catch (e) {
-        this.failures++;
-        this.emit({ loading: false, error: 'invalid', errorDetail: (e as Error).message });
-        return;
-      }
-      if (file.eventId !== this.eventId) {
-        this.failures++;
-        this.emit({ loading: false, error: 'mismatch', errorDetail: '別の併せのデータを受信しました' });
+        this.emit({ loading: false, error: r.error, errorDetail: r.detail, issues: r.issues ?? this.state.issues });
         return;
       }
       this.failures = 0;
-      this.accept(file, this.opts.now());
+      this.accept(r.file, this.opts.now(), r.issues ?? []);
     } catch (e) {
       if ((e as Error).name === 'AbortError' || gen !== this.generation) return;
       this.failures++;
@@ -176,9 +201,9 @@ export class EventPoller {
     }
   }
 
-  private accept(file: EventFile, at: number) {
+  private accept(file: EventFile, at: number, issues: FeedIssue[]) {
     const cur = this.state.file;
-    const base = { loading: false, error: null, errorDetail: undefined, lastFetchedAt: at } as const;
+    const base = { loading: false, error: null, errorDetail: undefined, lastFetchedAt: at, issues };
     const isNewer = !cur || file.revision > cur.revision || (this.state.fromCache && file.revision === cur.revision);
     if (isNewer) {
       // 新しい版だけに切り替える（キャッシュ表示中は同じ版でも確定させる）

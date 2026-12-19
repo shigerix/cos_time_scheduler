@@ -165,3 +165,48 @@ test('T14 配信物にトークンや秘密鍵がない', async ({ request }) =>
     expect(body).not.toMatch(/gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|PRIVATE KEY/);
   }
 });
+
+// ───── スプレッドシート版 ─────
+const SHEET = '1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-ab';
+const sheetCsv: Record<string, string> = {};
+for (const tab of ['基本', '会場', '参加者', '予定']) sheetCsv[tab] = readFileSync(`fixtures/sheet/${tab}.csv`, 'utf8');
+
+async function sheetDevice(browser: import('@playwright/test').Browser) {
+  const ctx = await browser.newContext({ timezoneId: 'Asia/Tokyo', locale: 'ja-JP' });
+  // Googleスプレッドシートの応答を、全端末で共通の sheetCsv から返す
+  await ctx.route(/docs\.google\.com\/spreadsheets\/d\/[^/]+\/gviz\/tq/, async (route) => {
+    const tab = decodeURIComponent(/sheet=([^&]+)/.exec(route.request().url())![1]);
+    return route.fulfill({ status: 200, contentType: 'text/csv; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body: sheetCsv[tab] });
+  });
+  const page = await ctx.newPage();
+  await page.clock.install({ time: new Date('2027-05-16T10:18:00+09:00') });
+  return { ctx, page };
+}
+
+test('シート版：2台で同じURLを開き、シートを直すと両方が切り替わる', async ({ browser }) => {
+  const original = sheetCsv['予定'];
+  const a = await sheetDevice(browser);
+  const b = await sheetDevice(browser);
+  for (const d of [a, b]) await d.page.goto(`#/s/${SHEET}`);
+  await pickSelf(a.page, 'アオ', /ミナ/);
+  await expect(a.page.locator('.now-status')).toHaveText('今は出番なし　次の撮影まで 12分');
+  await expect(b.page.getByText('第1版', { exact: true })).toBeVisible();
+  sheetCsv['予定'] = original.replace('"S03","10:30","10:50"', '"S03","10:40","11:00"');
+  await a.page.clock.runFor(30_000);
+  await b.page.clock.runFor(30_000);
+  await expect(a.page.getByText('次の撮影が10分遅れます（10:40–11:00）')).toBeVisible();
+  await expect(b.page.getByText('第2版', { exact: true })).toBeVisible();
+  sheetCsv['予定'] = original;
+  await a.ctx.close();
+  await b.ctx.close();
+});
+
+test('シート版：管理者の確認画面が幅320pxで崩れない', async ({ browser }) => {
+  const d = await sheetDevice(browser);
+  await d.page.setViewportSize({ width: 320, height: 640 });
+  await d.page.goto(`#/sheet/${SHEET}`);
+  await expect(d.page.getByText('問題は見つかりませんでした。')).toBeVisible();
+  const overflow = await d.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await d.ctx.close();
+});
