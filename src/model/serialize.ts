@@ -1,6 +1,6 @@
-// 公開用JSONを安定した順序・キー順で整形する。差分が読みやすくなる。
+// 予定データを安定した順序・キー順にそろえる。内容が変わったかの判定に使う。
 import { sortSlots } from './personal.ts';
-import { SCHEMA_VERSION, type EventFile, type LiveEventFile, type ClosedEventFile, type Plan, type Slot } from './types.ts';
+import type { Plan, Slot } from './types.ts';
 
 function clean<T extends object>(o: T, order: (keyof T)[]): T {
   const out: Record<string, unknown> = {};
@@ -47,29 +47,4 @@ export function normalizePlan(plan: Plan): Plan {
     },
     ['name', 'date', 'startMin', 'endMin', 'notice', 'studios', 'booths', 'people', 'slots'],
   );
-}
-
-export function buildLiveFile(eventId: string, plan: Plan, baseRevision: number, now = new Date()): LiveEventFile {
-  return {
-    schemaVersion: SCHEMA_VERSION,
-    eventId,
-    revision: baseRevision + 1,
-    baseRevision,
-    updatedAt: now.toISOString(),
-    status: 'live',
-    plan: normalizePlan(plan),
-  };
-}
-
-export function buildClosedFile(eventId: string, baseRevision: number, now = new Date()): ClosedEventFile {
-  return { schemaVersion: SCHEMA_VERSION, eventId, revision: baseRevision + 1, baseRevision, updatedAt: now.toISOString(), status: 'closed' };
-}
-
-export function stringifyEventFile(f: EventFile): string {
-  return `${JSON.stringify(f, null, 2)}\n`;
-}
-
-/** 内容の比較（updatedAt を含む全体） */
-export function sameContent(a: EventFile, b: EventFile): boolean {
-  return stringifyEventFile(a) === stringifyEventFile(b);
 }

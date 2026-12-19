@@ -1,4 +1,4 @@
-// 予定の整合性チェック。アプリの「公開ファイルを作成」とCIの両方で使う。
+// 予定の整合性チェック（時間・人・ブースの重なり、参照切れなど）。管理者のシートの確認画面で使う。
 import { overlaps, fmtRange } from './time.ts';
 import type { Plan, Slot } from './types.ts';
 

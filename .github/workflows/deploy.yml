@@ -24,8 +24,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -33,19 +31,10 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
-      - name: 公開用データの検査（直前のmainと比較）
-        run: |
-          BEFORE="${{ github.event.before }}"
-          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            npm run validate -- --base-ref "$BEFORE"
-          else
-            npm run validate
-          fi
       - uses: actions/configure-pages@v6
       - name: ビルド
         run: npm run build
         env:
-          VITE_GITHUB_BRANCH: main
           # 記入例入りテンプレのスプレッドシートURL（Settings → Secrets and variables → Actions → Variables で設定）
           VITE_TEMPLATE_SHEET_URL: ${{ vars.TEMPLATE_SHEET_URL }}
       - run: npm run check:dist

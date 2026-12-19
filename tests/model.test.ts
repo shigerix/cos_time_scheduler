@@ -1,14 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { computeNow, focusSlotId, personalSlots, slotState } from '../src/model/personal.ts';
 import { validatePlan, referencingSlots } from '../src/model/validate.ts';
-import { shiftSlots } from '../src/model/shift.ts';
 import { personalNotices, diffPlans } from '../src/model/diff.ts';
 import { normalizeHandle, profileUrl } from '../src/model/sns.ts';
 import { fmtRange, overlaps, parseHm, tokyoNow } from '../src/model/time.ts';
-import { eventJsonPath, isEventId } from '../src/model/ids.ts';
-import { buildLiveFile, buildClosedFile, normalizePlan } from '../src/model/serialize.ts';
-import { parseEventFile } from '../src/model/parse.ts';
-import { A, B, at, slot, EVENT_A } from './helpers.ts';
+import { normalizePlan } from '../src/model/serialize.ts';
+import { A, B, at, slot, moveSlot } from './helpers.ts';
 import type { Plan } from '../src/model/types.ts';
 
 const ids = (p: Plan, personId: string) => personalSlots(p, personId).map((s) => s.slotId);
@@ -26,16 +23,6 @@ describe('時刻', () => {
     expect(parseHm('10:30')).toBe(630);
     expect(parseHm('25:00')).toBeNull();
     expect(fmtRange(630, 650)).toBe('10:30–10:50');
-  });
-});
-
-describe('ID', () => {
-  it('eventIdはUUID形式だけを受け付け、別のファイルを指定させない', () => {
-    expect(isEventId(EVENT_A)).toBe(true);
-    expect(isEventId('../secret')).toBe(false);
-    expect(isEventId('11111111-1111-4111-8111-111111111111.json')).toBe(false);
-    expect(eventJsonPath('/repo/', '../x')).toBeNull();
-    expect(eventJsonPath('/repo/', EVENT_A)).toBe(`/repo/events/${EVENT_A}.json`);
   });
 });
 
@@ -154,46 +141,6 @@ describe('T03 重複検出', () => {
   });
 });
 
-describe('T04/T05 一括ずらし', () => {
-  it('T04 S3だけ10分後ろ。S4とS5は変わらない', () => {
-    const r = shiftSlots(A(), 'S3', 'one', 10);
-    expect(r.ok).toBe(true);
-    expect(fmtRange(slot(r.plan, 'S3').startMin, slot(r.plan, 'S3').endMin)).toBe('10:40–11:00');
-    expect(slot(r.plan, 'S4').startMin).toBe(630);
-    expect(slot(r.plan, 'S5').startMin).toBe(670);
-  });
-  it('T05 S3だけ25分後ろはS5と重複し、全件変更前のまま', () => {
-    const before = A();
-    const r = shiftSlots(before, 'S3', 'one', 25);
-    expect(r.ok).toBe(false);
-    expect(r.issues.some((i) => i.slotId === 'S5' || i.slotId === 'S3')).toBe(true);
-    expect(r.plan).toBe(before);
-    expect(slot(before, 'S3').startMin).toBe(630);
-  });
-  it('T05 S3以降の全ブースを10分ずらすとS3・S4・S5だけ動く', () => {
-    const r = shiftSlots(A(), 'S3', 'all-after', 10);
-    expect(r.ok).toBe(true);
-    expect(r.targetIds.sort()).toEqual(['S3', 'S4', 'S5']);
-    expect(slot(r.plan, 'S1').startMin).toBe(600);
-    expect(slot(r.plan, 'S2').startMin).toBe(615);
-  });
-  it('このブースの以降：S3（白ホリ）を基準にするとS3とS5', () => {
-    const r = shiftSlots(A(), 'S3', 'booth-after', 5);
-    expect(r.targetIds.sort()).toEqual(['S3', 'S5']);
-  });
-  it('中止枠は対象外', () => {
-    const p = A();
-    slot(p, 'S5').status = 'canceled';
-    slot(p, 'S5').cancelReason = '時間切れ';
-    const r = shiftSlots(p, 'S3', 'all-after', 10);
-    expect(r.targetIds.sort()).toEqual(['S3', 'S4']);
-    expect(slot(r.plan, 'S5').startMin).toBe(670);
-  });
-  it('開催時間外へ出るずらしは止める', () => {
-    expect(shiftSlots(A(), 'S1', 'one', -10).ok).toBe(false);
-  });
-});
-
 describe('T06 中止と名前変更', () => {
   it('S3を中止するとミナの次はS5。理由が残る', () => {
     const p = A();
@@ -214,7 +161,7 @@ describe('T06 中止と名前変更', () => {
 
 describe('変更案内', () => {
   it('次の撮影が10分遅れ、移動先が変わる', () => {
-    const after = shiftSlots(A(), 'S3', 'one', 10).plan;
+    const after = moveSlot(A(), 'S3', 10);
     slot(after, 'S3').boothId = 'bo-kurohori';
     expect(personalNotices(A(), after, 'pe-mina', 618)[0]).toBe('次の撮影が10分遅れます（10:40–11:00）。移動先は黒ホリです');
   });
@@ -227,7 +174,7 @@ describe('変更案内', () => {
     expect(n).toContain('11:10の「集合撮影」は削除されました');
   });
   it('管理者向け差分は「開始 10:30 → 10:40」「白ホリ → 黒ホリ」の形', () => {
-    const after = shiftSlots(A(), 'S3', 'one', 10).plan;
+    const after = moveSlot(A(), 'S3', 10);
     slot(after, 'S3').boothId = 'bo-kurohori';
     const t = diffPlans(A(), after).map((d) => d.text);
     expect(t).toContain('「ペア撮影」 開始 10:30 → 10:40');
@@ -272,7 +219,7 @@ describe('T08 名簿の登録パターン', () => {
     (p.people[1].sns as unknown[]).push({ service: 'instagram', handle: 'yuki_example', publicConsent: false });
     const out = normalizePlan(p);
     expect(out.people[1].sns).toEqual([]);
-    expect(JSON.stringify(buildLiveFile(EVENT_A, p, 1))).not.toContain('yuki_example');
+    expect(JSON.stringify(normalizePlan(p))).not.toContain('yuki_example');
   });
   it('SNSのIDとURLを正規化し、固定ホストのリンクを作る', () => {
     expect(normalizeHandle('x', '@mina_example')).toBe('mina_example');
@@ -287,24 +234,7 @@ describe('T08 名簿の登録パターン', () => {
   });
 });
 
-describe('公開ファイル', () => {
-  it('新規は revision=1・baseRevision=0、更新は+1', () => {
-    expect(buildLiveFile(EVENT_A, A(), 0)).toMatchObject({ revision: 1, baseRevision: 0, status: 'live' });
-    expect(buildLiveFile(EVENT_A, A(), 3)).toMatchObject({ revision: 4, baseRevision: 3 });
-  });
-  it('終了版は名簿と予定を含めない', () => {
-    const f = buildClosedFile(EVENT_A, 2);
-    expect(Object.keys(f).sort()).toEqual(['baseRevision', 'eventId', 'revision', 'schemaVersion', 'status', 'updatedAt']);
-    expect(parseEventFile(JSON.parse(JSON.stringify(f))).status).toBe('closed');
-  });
-  it('想定外のキー・ID不正・plan付きのclosedを拒否する', () => {
-    const f = JSON.parse(JSON.stringify(buildLiveFile(EVENT_A, A(), 0)));
-    expect(() => parseEventFile({ ...f, extra: 1 })).toThrow(/想定外/);
-    expect(() => parseEventFile({ ...f, eventId: 'abc' })).toThrow();
-    expect(() => parseEventFile({ ...f, status: 'closed' })).toThrow(/想定外/);
-    f.plan.slots[0].secret = 'x';
-    expect(() => parseEventFile(f)).toThrow(/想定外/);
-  });
+describe('整形', () => {
   it('枠は開始時刻順に整形される（安定した並び）', () => {
     const p = A();
     p.slots.reverse();
